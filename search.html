@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>工程图纸目录搜索系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f5f5f5;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        header {
+            background: #1890ff;
+            color: white;
+            padding: 20px;
+            text-align: center;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        header h1 {
+            font-size: 24px;
+            margin-bottom: 5px;
+        }
+        header .stats {
+            font-size: 14px;
+            opacity: 0.9;
+        }
+        .panel {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .panel-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .search-box {
+            display: flex;
+            gap: 10px;
+        }
+        .search-box input {
+            flex: 1;
+            padding: 12px 15px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        .search-box input:focus {
+            outline: none;
+            border-color: #1890ff;
+        }
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 6px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        .btn-primary {
+            background: #1890ff;
+            color: white;
+        }
+        .btn-primary:hover {
+            background: #40a9ff;
+        }
+        .btn-success {
+            background: #52c41a;
+            color: white;
+        }
+        .btn-success:hover {
+            background: #73d13d;
+        }
+        .btn-warning {
+            background: #faad14;
+            color: white;
+        }
+        .btn-warning:hover {
+            background: #ffc53d;
+        }
+        .import-section {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .import-item {
+            flex: 1;
+            min-width: 300px;
+        }
+        .import-item label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #666;
+        }
+        .file-input {
+            display: none;
+        }
+        .file-label {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #f5f5f5;
+            border: 2px dashed #ddd;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            text-align: center;
+            transition: all 0.3s;
+        }
+        .file-label:hover {
+            border-color: #1890ff;
+            background: #e6f7ff;
+        }
+        .file-name {
+            margin-top: 8px;
+            font-size: 14px;
+            color: #999;
+        }
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+        .result-info {
+            padding: 10px 15px;
+            background: #f6ffed;
+            border: 1px solid #b7eb8f;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            color: #52c41a;
+        }
+        .result-warning {
+            padding: 10px 15px;
+            background: #fffbe6;
+            border: 1px solid #ffe58f;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            color: #faad14;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 12px 8px;
+            text-align: left;
+            border-bottom: 1px solid #eee;
+        }
+        th {
+            background: #fafafa;
+            font-weight: bold;
+            color: #333;
+        }
+        tr:hover {
+            background: #f5f5f5;
+        }
+        .no-result {
+            text-align: center;
+            padding: 40px;
+            color: #999;
+        }
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #1890ff;
+        }
+        .message {
+            padding: 15px;
+            border-radius: 6px;
+            margin-top: 15px;
+        }
+        .message.success {
+            background: #f6ffed;
+            border: 1px solid #b7eb8f;
+            color: #52c41a;
+        }
+        .message.error {
+            background: #fff2f0;
+            border: 1px solid #ffccc7;
+            color: #ff4d4f;
+        }
+        .scroll-container {
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        footer {
+            text-align: center;
+            padding: 20px;
+            color: #999;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>工程图纸目录搜索系统</h1>
+            <div class="stats">工程图纸目录: <span id="catalogCount">0</span> 条 | 新旧料号对照: <span id="mappingCount">0</span> 条</div>
+        </header>
+
+        <!-- 搜索面板 -->
+        <div class="panel">
+            <div class="panel-title">搜索</div>
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="输入料号、产品名称等关键词进行模糊搜索" onkeypress="if(event.key==='Enter') search()">
+                <button class="btn btn-primary" onclick="search()">搜索</button>
+            </div>
+            <div id="searchResult"></div>
+        </div>
+
+        <!-- 数据管理面板 -->
+        <div class="panel">
+            <div class="panel-title">数据管理</div>
+            <div class="import-section">
+                <div class="import-item">
+                    <label>工程图纸目录 (Excel文件)</label>
+                    <input type="file" id="file1" class="file-input" accept=".xls,.xlsx" onchange="showFileName('file1')">
+                    <label for="file1" class="file-label">点击选择文件</label>
+                    <div id="file1Name" class="file-name"></div>
+                </div>
+                <div class="import-item">
+                    <label>新旧料号对照表 (Excel文件)</label>
+                    <input type="file" id="file2" class="file-input" accept=".xls,.xlsx" onchange="showFileName('file2')">
+                    <label for="file2" class="file-label">点击选择文件</label>
+                    <div id="file2Name" class="file-name"></div>
+                </div>
+            </div>
+            <div class="btn-group">
+                <button class="btn btn-success" onclick="importData()">导入数据</button>
+                <button class="btn btn-warning" onclick="exportData()">导出完整数据</button>
+            </div>
+            <div id="importMessage"></div>
+        </div>
+
+        <footer>
+            使用说明: 先导入Excel数据，然后输入料号搜索。支持新旧料号自动转换。
+        </footer>
+    </div>
+
+    <script>
+        // 页面加载时获取统计数据
+        document.addEventListener('DOMContentLoaded', function() {
+            loadStats();
+        });
+
+        // 显示选中的文件名
+        function showFileName(fileId) {
+            const fileInput = document.getElementById(fileId);
+            const fileNameDiv = document.getElementById(fileId + 'Name');
+            if (fileInput.files.length > 0) {
+                fileNameDiv.textContent = '已选: ' + fileInput.files[0].name;
+            } else {
+                fileNameDiv.textContent = '';
+            }
+        }
+
+        // 加载统计数据
+        function loadStats() {
+            fetch('/api/stats')
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('catalogCount').textContent = data.catalog_count;
+                        document.getElementById('mappingCount').textContent = data.mapping_count;
+                    }
+                })
+                .catch(err => console.error('加载统计失败:', err));
+        }
+
+        // 搜索
+        function search() {
+            const keyword = document.getElementById('searchInput').value.trim();
+            if (!keyword) {
+                alert('请输入搜索关键词');
+                return;
+            }
+
+            const resultDiv = document.getElementById('searchResult');
+            resultDiv.innerHTML = '<div class="loading">搜索中...</div>';
+
+            fetch(`/api/search?keyword=${encodeURIComponent(keyword)}`)
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        if (data.results.length === 0) {
+                            resultDiv.innerHTML = '<div class="no-result">未找到匹配的结果</div>';
+                        } else {
+                            let infoHtml = '';
+                            if (data.searched_by_old) {
+                                infoHtml = `<div class="result-warning">通过旧料号找到结果（"${data.keyword}"在工程图纸目录中未直接找到，已自动转换）</div>`;
+                            } else {
+                                infoHtml = `<div class="result-info">找到 ${data.results.length} 条结果</div>`;
+                            }
+
+                            let tableHtml = `
+                                <div class="scroll-container">
+                                    <table>
+                                        <thead>
+                                            <tr>
+                                                <th>序号</th>
+                                                <th>产品名称</th>
+                                                <th>料号</th>
+                                                <th>型号规格</th>
+                                                <th>版次</th>
+                                                <th>材质</th>
+                                                <th>制定日期</th>
+                                                <th>签样状况</th>
+                                                <th>备注</th>
+                                                <th>旧料号</th>
+                                                <th>新料号</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                            `;
+
+                            data.results.forEach(row => {
+                                tableHtml += `
+                                    <tr>
+                                        <td>${row.seq || ''}</td>
+                                        <td>${row.product_name || ''}</td>
+                                        <td>${row.part_number || ''}</td>
+                                        <td>${row.spec || ''}</td>
+                                        <td>${row.revision || ''}</td>
+                                        <td>${row.material || ''}</td>
+                                        <td>${row.date || ''}</td>
+                                        <td>${row.sign_status || ''}</td>
+                                        <td>${row.remark || ''}</td>
+                                        <td>${row.old_part_number || ''}</td>
+                                        <td>${row.new_part_number || ''}</td>
+                                    </tr>
+                                `;
+                            });
+
+                            tableHtml += '</tbody></table></div>';
+                            resultDiv.innerHTML = infoHtml + tableHtml;
+                        }
+                    } else {
+                        resultDiv.innerHTML = `<div class="message error">${data.message}</div>`;
+                    }
+                })
+                .catch(err => {
+                    console.error('搜索失败:', err);
+                    resultDiv.innerHTML = '<div class="message error">搜索请求失败，请检查服务器是否运行</div>';
+                });
+        }
+
+        // 导入数据
+        function importData() {
+            const file1 = document.getElementById('file1').files[0];
+            const file2 = document.getElementById('file2').files[0];
+
+            if (!file1) {
+                alert('请选择工程图纸目录文件');
+                return;
+            }
+            if (!file2) {
+                alert('请选择新旧料号对照表文件');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file1', file1);
+            formData.append('file2', file2);
+
+            const messageDiv = document.getElementById('importMessage');
+            messageDiv.innerHTML = '<div class="loading">导入中，请稍候...</div>';
+
+            fetch('/api/import', {
+                method: 'POST',
+                body: formData
+            })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success) {
+                        messageDiv.innerHTML = '<div class="message success">' + data.message + '</div>';
+                        loadStats();
+                        document.getElementById('file1').value = '';
+                        document.getElementById('file2').value = '';
+                        document.getElementById('file1Name').textContent = '';
+                        document.getElementById('file2Name').textContent = '';
+                    } else {
+                        messageDiv.innerHTML = '<div class="message error">' + data.message + '</div>';
+                    }
+                })
+                .catch(err => {
+                    console.error('导入失败:', err);
+                    messageDiv.innerHTML = '<div class="message error">导入失败，请检查服务器是否运行</div>';
+                });
+        }
+
+        // 导出数据
+        function exportData() {
+            window.location.href = '/api/export';
+        }
+    </script>
+</body>
+</html>
